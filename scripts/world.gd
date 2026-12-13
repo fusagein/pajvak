@@ -44,6 +44,12 @@ func set_power(value: bool) -> void:
 		return
 
 	_busy = true
+	var player := get_tree().get_first_node_in_group("player")
+	var cam := player.get_node_or_null("Camera3D") as Camera3D if player else null
+	if cam:
+		var shake := create_tween()
+		shake.tween_property(cam, "position", Vector3(0.015, 0.01, 0), 0.06)
+		shake.tween_property(cam, "position", Vector3.ZERO, 0.4)
 	for i in range(power_lights.size()):
 		if i > 0:
 			await get_tree().create_timer(0.14).timeout
