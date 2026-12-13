@@ -1,7 +1,6 @@
 # Godot local state
 .godot/
 *.import
-*.godot
 *.tmp
 
 # Build output
