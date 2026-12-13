@@ -18,3 +18,7 @@ SaveGame="*res://scripts/save_game.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/Vazirmatn-Regular.ttf"

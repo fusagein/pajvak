@@ -25,6 +25,7 @@ var _busy := false
 var _hint: Label
 var _env: Environment
 var _ambient := 0.02
+var _atmosphere: Atmosphere
 
 func _ready() -> void:
 	add_to_group("world")
@@ -37,6 +38,9 @@ func _ready() -> void:
 	_apply_materials()
 	_hint = _make_hint()
 	add_child(_hint)
+	_atmosphere = Atmosphere.new()
+	add_child(_atmosphere)
+	_atmosphere.setup(self)
 	if ambient_path:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
 	if SaveGame.pending_load:
@@ -82,6 +86,8 @@ func _store_energy(light: Light3D) -> void:
 		_energies[light] = {"energy": light.light_energy, "indirect": light.light_indirect_energy}
 
 func _set_audio_for_power(on: bool) -> void:
+	if _atmosphere:
+		_atmosphere.set_power(on)
 	if ambient_path:
 		var ambient := get_node(ambient_path) as AudioStreamPlayer3D
 		if on:

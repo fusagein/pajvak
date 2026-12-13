@@ -9,6 +9,7 @@ var _sens_value: Label
 var _fov: HSlider
 var _fov_value: Label
 var _subs: CheckBox
+var _vhs: CheckBox
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -49,6 +50,11 @@ func _ready() -> void:
 	_subs.add_theme_font_size_override("font_size", 22)
 	box.add_child(_subs)
 
+	_vhs = CheckBox.new()
+	_vhs.text = "افکت ویدیو قدیمی (VHS)"
+	_vhs.add_theme_font_size_override("font_size", 22)
+	box.add_child(_vhs)
+
 	var back := _button("بازگشت")
 	back.pressed.connect(func() -> void:
 		hide()
@@ -58,14 +64,16 @@ func _ready() -> void:
 	_sens.value = Settings.mouse_sensitivity * 1000.0
 	_fov.value = Settings.fov
 	_subs.button_pressed = Settings.subtitles
+	_vhs.button_pressed = Settings.vhs
 	_refresh_labels()
 	_sens.value_changed.connect(func(_v: float) -> void: _apply())
 	_fov.value_changed.connect(func(_v: float) -> void: _apply())
 	_subs.toggled.connect(func(_on: bool) -> void: _apply())
+	_vhs.toggled.connect(func(_on: bool) -> void: _apply())
 
 func _apply() -> void:
 	# sensitivity slider shows 0.5–6.0, stored as 0.0005–0.006 per pixel
-	Settings.apply(_sens.value / 1000.0, _fov.value, _subs.button_pressed)
+	Settings.apply(_sens.value / 1000.0, _fov.value, _subs.button_pressed, _vhs.button_pressed)
 	_refresh_labels()
 
 func _refresh_labels() -> void:
