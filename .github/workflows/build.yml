@@ -42,11 +42,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.cache/godot-build"
-          if [ ! -x "$HOME/.cache/godot-build/godot.linux.x86_64" ]; then
+          if [ ! -x "$HOME/.cache/godot-build/godot" ]; then
             curl -fL --retry 3 \
               -o "$HOME/.cache/godot-build/godot.zip" \
               "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
             unzip -q "$HOME/.cache/godot-build/godot.zip" -d "$HOME/.cache/godot-build"
+            BIN=$(ls "$HOME/.cache/godot-build"/Godot_v*-stable_linux.x86_64 | head -1)
+            chmod +x "$BIN"
+            ln -sf "$BIN" "$HOME/.cache/godot-build/godot"
           fi
           echo "$HOME/.cache/godot-build" >> "$GITHUB_PATH"
 
@@ -100,11 +103,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.cache/godot-build"
-          if [ ! -x "$HOME/.cache/godot-build/godot.linux.x86_64" ]; then
+          if [ ! -x "$HOME/.cache/godot-build/godot" ]; then
             curl -fL --retry 3 \
               -o "$HOME/.cache/godot-build/godot.zip" \
               "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
             unzip -q "$HOME/.cache/godot-build/godot.zip" -d "$HOME/.cache/godot-build"
+            BIN=$(ls "$HOME/.cache/godot-build"/Godot_v*-stable_linux.x86_64 | head -1)
+            chmod +x "$BIN"
+            ln -sf "$BIN" "$HOME/.cache/godot-build/godot"
           fi
           echo "$HOME/.cache/godot-build" >> "$GITHUB_PATH"
 
