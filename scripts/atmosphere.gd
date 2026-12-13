@@ -46,9 +46,9 @@ void fragment() {
 """
 
 const STOCK_COLORS := [
-	Color(0.52, 0.14, 0.13), Color(0.15, 0.22, 0.38), Color(0.20, 0.32, 0.26),
-	Color(0.62, 0.56, 0.44), Color(0.42, 0.22, 0.14), Color(0.30, 0.18, 0.30),
-	Color(0.58, 0.40, 0.20), Color(0.18, 0.18, 0.20),
+	Color(0.80, 0.25, 0.20), Color(0.20, 0.45, 0.75), Color(0.90, 0.80, 0.30),
+	Color(0.30, 0.65, 0.35), Color(0.95, 0.95, 0.93), Color(0.60, 0.40, 0.20),
+	Color(0.15, 0.30, 0.55), Color(0.85, 0.50, 0.15),
 ]
 
 var _world: World
@@ -124,40 +124,39 @@ func _build_fixtures(world: World) -> void:
 		world.add_child(mesh)
 
 func _build_stock(world: World) -> void:
-	# rolled carpets on the aisle-facing side of each shelf, deterministic layout
+	# retail goods on the aisle-facing side of each shelf, deterministic layout
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var shelves := ["Environment/ShelfA", "Environment/ShelfB", "Environment/ShelfC"]
 	var root := Node3D.new()
 	root.name = "Stock"
 	world.add_child(root)
+	var pack_mat := load("res://assets/textures/pbr/plastic_color.jpg") as Texture2D
 	for path in shelves:
 		var shelf := world.get_node_or_null(path) as CSGBox3D
 		if shelf == null:
 			continue
 		var size := shelf.size
 		var face_x := shelf.position.x + size.x * 0.5 + 0.02
-		var z0 := shelf.position.z - size.z * 0.5 + 0.1
-		var levels := [0.26, 0.70, 1.14, 1.56]
+		var z0 := shelf.position.z - size.z * 0.5 + 0.12
+		var levels := [0.28, 0.72, 1.16, 1.58]
 		for level in levels:
 			var z := z0
 			while z < shelf.position.z + size.z * 0.5 - 0.1:
-				var length := rng.randf_range(0.24, 0.42)
-				var radius := rng.randf_range(0.055, 0.085)
-				var roll := MeshInstance3D.new()
-				var mesh := CylinderMesh.new()
-				mesh.top_radius = radius
-				mesh.bottom_radius = radius
-				mesh.height = length
-				roll.mesh = mesh
-				roll.rotation_degrees = Vector3(90, 0, 0)
+				var w := rng.randf_range(0.10, 0.18)
+				var h := rng.randf_range(0.14, 0.26)
+				var box := MeshInstance3D.new()
+				var mesh := BoxMesh.new()
+				mesh.size = Vector3(0.12, h, w)
+				box.mesh = mesh
 				var m := StandardMaterial3D.new()
+				m.albedo_texture = pack_mat
 				m.albedo_color = STOCK_COLORS[rng.randi() % STOCK_COLORS.size()]
-				m.roughness = 0.9
-				roll.material_override = m
-				roll.position = Vector3(face_x + radius, level + radius, z + length * 0.5)
-				root.add_child(roll)
-				z += length + rng.randf_range(0.02, 0.07)
+				m.roughness = 0.55
+				box.material_override = m
+				box.position = Vector3(face_x + 0.06, level + h * 0.5, z + w * 0.5)
+				root.add_child(box)
+				z += w + rng.randf_range(0.01, 0.06)
 
 func _build_overlay() -> void:
 	var layer := CanvasLayer.new()

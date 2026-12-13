@@ -152,8 +152,12 @@ func set_power(value: bool) -> void:
 	_set_audio_for_power(true)
 	if relay:
 		relay.play()
-		get_tree().create_timer(0.18).timeout.connect(func() -> void: relay.play())
-		get_tree().create_timer(0.36).timeout.connect(func() -> void: relay.play())
+		get_tree().create_timer(0.18).timeout.connect(func() -> void:
+			if is_instance_valid(relay):
+				relay.play())
+		get_tree().create_timer(0.36).timeout.connect(func() -> void:
+			if is_instance_valid(relay):
+				relay.play())
 	_busy = false
 	power_changed.emit(true)
 	checkpoint(STAGE_POWER_ON)
@@ -282,16 +286,27 @@ func _to_menu() -> void:
 
 # ---------------------------------------------------------------- materials
 
-func _material(tex: String, tint: Color = Color.WHITE, rough := 0.85, uv_scale := 1.0) -> StandardMaterial3D:
+const PBR_DIR := "res://assets/textures/pbr"
+
+## Full PBR set (colour + OpenGL normal + roughness), CC0 from ambientCG.
+func _material(set_name: String, tint: Color = Color.WHITE, uv_scale := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	if tex.is_empty():
-		return m
-	var tex_obj := load(TEX_DIR + "/" + tex) as Texture2D
-	if tex_obj:
-		m.albedo_texture = tex_obj
+	var color_tex := load("%s/%s_color.jpg" % [PBR_DIR, set_name]) as Texture2D
+	var normal_tex := load("%s/%s_normalgl.jpg" % [PBR_DIR, set_name]) as Texture2D
+	var rough_tex := load("%s/%s_roughness.jpg" % [PBR_DIR, set_name]) as Texture2D
+	if color_tex:
+		m.albedo_texture = color_tex
+	if normal_tex:
+		m.normal_enabled = true
+		m.normal_texture = normal_tex
+		m.normal_scale = 0.8
+	if rough_tex:
+		m.roughness_texture = rough_tex
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.roughness = 1.0
 	m.albedo_color = tint
-	m.roughness = rough
 	m.uv1_scale = Vector3(uv_scale, uv_scale, 1.0)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
 func _apply_materials() -> void:
@@ -299,13 +314,13 @@ func _apply_materials() -> void:
 	if not env:
 		return
 	var mats := {
-		"floor": _material("tile_floor.png", Color(0.99, 0.98, 0.94), 0.62),
-		"wall": _material("plaster_wall.png", Color(0.98, 0.97, 0.93), 0.90),
-		"concrete": _material("concrete.png", Color(0.94, 0.94, 0.96), 0.92),
-		"laminate": _material("laminate.png", Color(0.97, 0.96, 0.92), 0.78),
-		"wood": _material("wood.png", Color(1.0, 1.0, 1.0), 0.55),
-		"plastic": _material("", Color(0.88, 0.88, 0.90), 0.62),
-		"metal": _material("", Color(0.66, 0.68, 0.72), 0.42),
+		"floor": _material("floor_tile", Color(0.92, 0.94, 0.92), 2.0),
+		"wall": _material("wall_plaster", Color(0.88, 0.90, 0.86), 2.0),
+		"concrete": _material("concrete", Color(0.80, 0.80, 0.80), 2.0),
+		"laminate": _material("wood_planks", Color(0.82, 0.80, 0.76), 1.0),
+		"wood": _material("wood_planks", Color(0.78, 0.66, 0.52), 1.0),
+		"plastic": _material("plastic", Color(0.85, 0.86, 0.84), 1.0),
+		"metal": _material("metal", Color(0.70, 0.72, 0.70), 1.0),
 	}
 	_assign(env, mats)
 
