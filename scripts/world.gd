@@ -12,6 +12,7 @@ signal power_changed(value: bool)
 var is_on := true
 var power_lights: Array[Light3D] = []
 var _energies := {}
+var _busy := false
 
 func _ready() -> void:
 	for path in light_paths:
@@ -23,35 +24,46 @@ func _ready() -> void:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
 
 func set_power(value: bool) -> void:
-	if is_on == value:
+	if is_on == value or _busy:
 		return
 	is_on = value
-	for light in power_lights:
-		if not _energies.has(light):
-			_energies[light] = {
-				"energy": light.light_energy,
-				"indirect": light.light_indirect_energy,
-			}
-		var e: float = float(_energies[light]["energy"])
-		light.light_energy = e if value else 0.0
-		light.light_indirect_energy = float(_energies[light]["indirect"]) if value else 0.0
-	if value:
-		if emergency_path:
-			(get_node(emergency_path) as AudioStreamPlayer3D).stop()
-		if ambient_path:
-			(get_node(ambient_path) as AudioStreamPlayer3D).play()
-		if relay_path:
-			var relay := get_node(relay_path) as AudioStreamPlayer3D
-			relay.stream = load("res://assets/audio/relay_click.wav")
-			relay.play()
-			get_tree().create_timer(0.18).timeout.connect(func(): relay.play())
-			get_tree().create_timer(0.36).timeout.connect(func(): relay.play())
-	else:
+	if not value:
+		for light in power_lights:
+			if not _energies.has(light):
+				_energies[light] = {
+					"energy": light.light_energy,
+					"indirect": light.light_indirect_energy,
+				}
+			light.light_energy = 0.0
+			light.light_indirect_energy = 0.0
 		if ambient_path:
 			(get_node(ambient_path) as AudioStreamPlayer3D).stop()
 		if emergency_path:
 			(get_node(emergency_path) as AudioStreamPlayer3D).play()
-	power_changed.emit(value)
+		power_changed.emit(false)
+		return
+
+	_busy = true
+	for i in range(power_lights.size()):
+		if i > 0:
+			await get_tree().create_timer(0.14).timeout
+		var light := power_lights[i]
+		var saved: Dictionary = _energies.get(light, {"energy": light.light_energy, "indirect": light.light_indirect_energy})
+		_energies[light] = saved
+		light.light_energy = float(saved["energy"])
+		light.light_indirect_energy = float(saved["indirect"])
+	if emergency_path:
+		(get_node(emergency_path) as AudioStreamPlayer3D).stop()
+	if ambient_path:
+		(get_node(ambient_path) as AudioStreamPlayer3D).play()
+	if relay_path:
+		var relay := get_node(relay_path) as AudioStreamPlayer3D
+		relay.stream = load("res://assets/audio/relay_click.wav")
+		relay.play()
+		get_tree().create_timer(0.18).timeout.connect(func(): relay.play())
+		get_tree().create_timer(0.36).timeout.connect(func(): relay.play())
+	_busy = false
+	power_changed.emit(true)
 
 func show_ending() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
