@@ -13,6 +13,7 @@ var is_on := true
 var power_lights: Array[Light3D] = []
 var _energies := {}
 var _busy := false
+var _hint: Label
 
 func _ready() -> void:
 	for path in light_paths:
@@ -22,6 +23,19 @@ func _ready() -> void:
 			node.add_to_group("power")
 	if ambient_path:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
+	_hint = Label.new()
+	_hint.text = "روی صفحه کلیک کن تا حرکت و نگاه کردن فعال شود"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 26)
+	_hint.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
+	_hint.offset_left = 440
+	_hint.offset_top = 340
+	add_child(_hint)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _hint and event is InputEventMouseButton and event.pressed:
+		_hint.queue_free()
+		_hint = null
 
 func set_power(value: bool) -> void:
 	if is_on == value or _busy:
@@ -62,6 +76,14 @@ func set_power(value: bool) -> void:
 		(get_node(emergency_path) as AudioStreamPlayer3D).stop()
 	if ambient_path:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
+	_hint = Label.new()
+	_hint.text = "روی صفحه کلیک کن تا حرکت و نگاه کردن فعال شود"
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 26)
+	_hint.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
+	_hint.offset_left = 440
+	_hint.offset_top = 340
+	add_child(_hint)
 	if relay_path:
 		var relay := get_node(relay_path) as AudioStreamPlayer3D
 		relay.stream = load("res://assets/audio/relay_click.wav")

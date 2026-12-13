@@ -10,6 +10,7 @@ class_name Player
 var yaw := 0.0
 var pitch := 0.0
 var captured := true
+var _locking := true
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -25,7 +26,6 @@ func _ready() -> void:
 		flashlight = get_node_or_null("Camera3D/Flashlight") as SpotLight3D
 	if beam == null:
 		beam = get_node_or_null("Camera3D/Beam") as MeshInstance3D
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if camera:
 		camera.current = true
 	if flashlight:
@@ -34,6 +34,11 @@ func _ready() -> void:
 		beam.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Web builds must ask for pointer lock inside a user gesture; requesting it
+	# from _ready() makes the browser reject it, so capture on the first input.
+	if _locking and event.pressed and (event is InputEventMouseButton or event is InputEventKey):
+		_locking = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and captured:
 		yaw -= event.relative.x * mouse_sensitivity
 		pitch -= event.relative.y * mouse_sensitivity
