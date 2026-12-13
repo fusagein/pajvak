@@ -335,15 +335,16 @@ size = Vector3(0.08, 0.1, 0.08)
 
 [node name="Sun" type="DirectionalLight3D" parent="Lights"]
 rotation_degrees = Vector3(-45, 30, 0)
+light_energy = 0.75
 
 [node name="Lamp1" type="OmniLight3D" parent="Lights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
-light_energy = 1.6
+light_energy = 1.3
 groups = ["power"]
 
 [node name="Lamp2" type="OmniLight3D" parent="Lights"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, -3)
-light_energy = 1.2
+light_energy = 0.95
 groups = ["power"]
 
 [node name="SignGlow" type="OmniLight3D" parent="Lights"]

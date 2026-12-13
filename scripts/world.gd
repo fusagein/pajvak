@@ -14,6 +14,8 @@ var power_lights: Array[Light3D] = []
 var _energies := {}
 var _busy := false
 var _hint: Label
+var _env: Environment
+var _ambient := 0.02
 
 func _ready() -> void:
 	for path in light_paths:
@@ -31,6 +33,22 @@ func _ready() -> void:
 	_hint.offset_left = 440
 	_hint.offset_top = 340
 	add_child(_hint)
+
+	# cinematic grade + ambient baseline (zeroed while the power is out)
+	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
+	_env = Environment.new()
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.adjustment_enabled = true
+	_env.adjustment_brightness = 0.96
+	_env.adjustment_contrast = 1.15
+	_env.adjustment_saturation = 1.04
+	_env.ambient_light_energy = _ambient
+	_env.ambient_light_color = Color(0.86, 0.89, 0.95)
+	we.environment = _env
+	add_child(we)
+
+	_apply_materials()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _hint and event is InputEventMouseButton and event.pressed:
@@ -50,6 +68,8 @@ func set_power(value: bool) -> void:
 				}
 			light.light_energy = 0.0
 			light.light_indirect_energy = 0.0
+		if _env:
+			_env.ambient_light_energy = 0.0
 		if ambient_path:
 			(get_node(ambient_path) as AudioStreamPlayer3D).stop()
 		if emergency_path:
@@ -78,6 +98,8 @@ func set_power(value: bool) -> void:
 		(get_node(emergency_path) as AudioStreamPlayer3D).stop()
 	if ambient_path:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
+	if _env:
+		_env.ambient_light_energy = _ambient
 	_hint = Label.new()
 	_hint.text = "روی صفحه کلیک کن تا حرکت و نگاه کردن فعال شود"
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -86,6 +108,22 @@ func set_power(value: bool) -> void:
 	_hint.offset_left = 440
 	_hint.offset_top = 340
 	add_child(_hint)
+
+	# cinematic grade + ambient baseline (zeroed while the power is out)
+	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
+	_env = Environment.new()
+	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.adjustment_enabled = true
+	_env.adjustment_brightness = 0.96
+	_env.adjustment_contrast = 1.15
+	_env.adjustment_saturation = 1.04
+	_env.ambient_light_energy = _ambient
+	_env.ambient_light_color = Color(0.86, 0.89, 0.95)
+	we.environment = _env
+	add_child(we)
+
+	_apply_materials()
 	if relay_path:
 		var relay := get_node(relay_path) as AudioStreamPlayer3D
 		relay.stream = load("res://assets/audio/relay_click.wav")
@@ -117,3 +155,60 @@ func show_ending() -> void:
 	label.set_anchors_preset(Control.PRESET_CENTER)
 	label.add_theme_color_override("font_color", Color(0.92, 0.9, 0.82))
 	panel.add_child(label)
+
+const TEX_DIR := "res://assets/textures"
+
+func _material(tex: String, tint: Color = Color.WHITE, rough := 0.85, uv_scale := 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if tex.is_empty():
+		return m
+	var tex_obj := load(TEX_DIR + "/" + tex) as Texture2D
+	if tex_obj:
+		m.albedo_texture = tex_obj
+	m.albedo_color = tint
+	m.roughness = rough
+	m.uv1_scale = Vector3(uv_scale, uv_scale, 1.0)
+	return m
+
+func _apply_materials() -> void:
+	var env := get_node_or_null("Environment")
+	if not env:
+		return
+	var mats := {
+		"floor": _material("tile_floor.png", Color(0.99, 0.98, 0.94), 0.62),
+		"wall": _material("plaster_wall.png", Color(0.98, 0.97, 0.93), 0.90),
+		"concrete": _material("concrete.png", Color(0.94, 0.94, 0.96), 0.92),
+		"laminate": _material("laminate.png", Color(0.97, 0.96, 0.92), 0.78),
+		"wood": _material("wood.png", Color(1.0, 1.0, 1.0), 0.55),
+		"plastic": _material("", Color(0.88, 0.88, 0.90), 0.62),
+		"metal": _material("", Color(0.66, 0.68, 0.72), 0.42),
+	}
+	_assign(env, mats)
+
+func _assign(node: Node, mats: Dictionary) -> void:
+	var geom := node as GeometryInstance3D
+	if geom:
+		var key := ""
+		var name := node.name.to_lower()
+		if name.begins_with("floor"):
+			key = "floor"
+		elif name.begins_with("storeroom"):
+			key = "concrete"
+		elif name.begins_with("wall") or name.begins_with("officewall") or name.begins_with("ceiling"):
+			key = "wall"
+		elif name.begins_with("shelf") or name.begins_with("counter") or name.begins_with("cooler"):
+			key = "laminate"
+		elif name.begins_with("desk") or name.begins_with("chair"):
+			key = "wood"
+		elif name.begins_with("blind") or name.begins_with("windowframe"):
+			key = "plastic"
+		elif name.begins_with("leaf") or name.begins_with("door"):
+			key = "wood"
+		elif name.begins_with("breaker") or name.begins_with("lever"):
+			key = "metal"
+		elif name.begins_with("phone") or name.begins_with("flashlight"):
+			key = "plastic"
+		if key != "" and mats.has(key):
+			geom.material_override = mats[key]
+	for child in node.get_children():
+		_assign(child, mats)
