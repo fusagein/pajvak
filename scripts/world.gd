@@ -3,13 +3,22 @@ class_name World
 
 signal power_changed(value: bool)
 
+## Checkpoint stages (monotonic). Saved by checkpoint() and restored on "ادامه".
+const STAGE_START := 0
+const STAGE_POWER_OFF := 1
+const STAGE_POWER_ON := 2
+const TEX_DIR := "res://assets/textures"
+const HINT_TEXT := "کلیک کن تا نگاه کردن فعال شود"
+
 @export var ambient_path: NodePath
 @export var emergency_path: NodePath
 @export var relay_path: NodePath
 @export var ring_path: NodePath
-@export var light_paths: Array[NodePath] = [NodePath("Lights/Lamp1"), NodePath("Lights/Lamp2")]
+@export var light_paths: Array[NodePath] = [NodePath("Lights/Sun"), NodePath("Lights/Lamp1"), NodePath("Lights/Lamp2"), NodePath("Lights/SignGlow")]
 
 var is_on := true
+var stage := STAGE_START
+var ending_active := false
 var power_lights: Array[Light3D] = []
 var _energies := {}
 var _busy := false
@@ -18,23 +27,36 @@ var _env: Environment
 var _ambient := 0.02
 
 func _ready() -> void:
+	add_to_group("world")
 	for path in light_paths:
 		var node := get_node_or_null(path)
 		if node is Light3D:
 			power_lights.append(node)
 			node.add_to_group("power")
+	_build_environment()
+	_apply_materials()
+	_hint = _make_hint()
+	add_child(_hint)
 	if ambient_path:
 		(get_node(ambient_path) as AudioStreamPlayer3D).play()
-	_hint = Label.new()
-	_hint.text = "روی صفحه کلیک کن تا حرکت و نگاه کردن فعال شود"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.add_theme_font_size_override("font_size", 26)
-	_hint.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
-	_hint.offset_left = 440
-	_hint.offset_top = 340
-	add_child(_hint)
+	if SaveGame.pending_load:
+		SaveGame.pending_load = false
+		_restore(SaveGame.load_data())
+	else:
+		checkpoint(STAGE_START)
 
-	# cinematic grade + ambient baseline (zeroed while the power is out)
+func _make_hint() -> Label:
+	var label := Label.new()
+	label.text = HINT_TEXT
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 26)
+	label.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
+	label.offset_left = 440
+	label.offset_top = 340
+	return label
+
+func _build_environment() -> void:
+	# cinematic grade + ambient baseline (ambient is zeroed while the power is out)
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
 	_env = Environment.new()
@@ -48,12 +70,42 @@ func _ready() -> void:
 	we.environment = _env
 	add_child(we)
 
-	_apply_materials()
-
 func _unhandled_input(event: InputEvent) -> void:
 	if _hint and event is InputEventMouseButton and event.pressed:
 		_hint.queue_free()
 		_hint = null
+
+# ---------------------------------------------------------------- power
+
+func _store_energy(light: Light3D) -> void:
+	if not _energies.has(light):
+		_energies[light] = {"energy": light.light_energy, "indirect": light.light_indirect_energy}
+
+func _set_audio_for_power(on: bool) -> void:
+	if ambient_path:
+		var ambient := get_node(ambient_path) as AudioStreamPlayer3D
+		if on:
+			ambient.play()
+		else:
+			ambient.stop()
+	if emergency_path:
+		var emergency := get_node(emergency_path) as AudioStreamPlayer3D
+		if on:
+			emergency.stop()
+		else:
+			emergency.play()
+	if _env:
+		_env.ambient_light_energy = _ambient if on else 0.0
+
+## Immediate switch without animation (used by checkpoint restore).
+func _apply_power_instant(value: bool) -> void:
+	is_on = value
+	for light in power_lights:
+		_store_energy(light)
+		var saved: Dictionary = _energies[light]
+		light.light_energy = float(saved["energy"]) if value else 0.0
+		light.light_indirect_energy = float(saved["indirect"]) if value else 0.0
+	_set_audio_for_power(value)
 
 func set_power(value: bool) -> void:
 	if is_on == value or _busy:
@@ -61,102 +113,165 @@ func set_power(value: bool) -> void:
 	is_on = value
 	if not value:
 		for light in power_lights:
-			if not _energies.has(light):
-				_energies[light] = {
-					"energy": light.light_energy,
-					"indirect": light.light_indirect_energy,
-				}
+			_store_energy(light)
 			light.light_energy = 0.0
 			light.light_indirect_energy = 0.0
-		if _env:
-			_env.ambient_light_energy = 0.0
-		if ambient_path:
-			(get_node(ambient_path) as AudioStreamPlayer3D).stop()
-		if emergency_path:
-			(get_node(emergency_path) as AudioStreamPlayer3D).play()
+		_set_audio_for_power(false)
 		power_changed.emit(false)
+		checkpoint(STAGE_POWER_OFF)
 		return
 
+	# power returns: shake, then relay-click each lamp back in
 	_busy = true
-	var player := get_tree().get_first_node_in_group("player")
-	var cam := player.get_node_or_null("Camera3D") as Camera3D if player else null
+	var player := get_tree().get_first_node_in_group("player") as Player
+	var cam: Camera3D = player.camera if player else null
 	if cam:
 		var shake := create_tween()
 		shake.tween_property(cam, "position", Vector3(0.015, 0.01, 0), 0.06)
 		shake.tween_property(cam, "position", Vector3.ZERO, 0.4)
+	var relay: AudioStreamPlayer3D = null
+	if relay_path:
+		relay = get_node(relay_path) as AudioStreamPlayer3D
+		relay.stream = load("res://assets/audio/relay_click.wav")
 	for i in range(power_lights.size()):
 		if i > 0:
 			await get_tree().create_timer(0.14).timeout
-			if relay_path:
-				(get_node(relay_path) as AudioStreamPlayer3D).play()
+			if relay:
+				relay.play()
 		var light := power_lights[i]
-		var saved: Dictionary = _energies.get(light, {"energy": light.light_energy, "indirect": light.light_indirect_energy})
-		_energies[light] = saved
+		_store_energy(light)
+		var saved: Dictionary = _energies[light]
 		light.light_energy = float(saved["energy"])
 		light.light_indirect_energy = float(saved["indirect"])
-	if emergency_path:
-		(get_node(emergency_path) as AudioStreamPlayer3D).stop()
-	if ambient_path:
-		(get_node(ambient_path) as AudioStreamPlayer3D).play()
-	if _env:
-		_env.ambient_light_energy = _ambient
-	_hint = Label.new()
-	_hint.text = "روی صفحه کلیک کن تا حرکت و نگاه کردن فعال شود"
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.add_theme_font_size_override("font_size", 26)
-	_hint.add_theme_color_override("font_color", Color(0.9, 0.9, 0.85))
-	_hint.offset_left = 440
-	_hint.offset_top = 340
-	add_child(_hint)
-
-	# cinematic grade + ambient baseline (zeroed while the power is out)
-	var we := WorldEnvironment.new()
-	we.name = "WorldEnvironment"
-	_env = Environment.new()
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 0.96
-	_env.adjustment_contrast = 1.15
-	_env.adjustment_saturation = 1.04
-	_env.ambient_light_energy = _ambient
-	_env.ambient_light_color = Color(0.86, 0.89, 0.95)
-	we.environment = _env
-	add_child(we)
-
-	_apply_materials()
-	if relay_path:
-		var relay := get_node(relay_path) as AudioStreamPlayer3D
-		relay.stream = load("res://assets/audio/relay_click.wav")
+	_set_audio_for_power(true)
+	if relay:
 		relay.play()
-		get_tree().create_timer(0.18).timeout.connect(func(): relay.play())
-		get_tree().create_timer(0.36).timeout.connect(func(): relay.play())
+		get_tree().create_timer(0.18).timeout.connect(func() -> void: relay.play())
+		get_tree().create_timer(0.36).timeout.connect(func() -> void: relay.play())
 	_busy = false
 	power_changed.emit(true)
+	checkpoint(STAGE_POWER_ON)
+
+# ---------------------------------------------------------------- autosave
+
+func checkpoint(new_stage: int) -> void:
+	stage = maxi(stage, new_stage)
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null:
+		return
+	var story := get_node_or_null("Story") as Story
+	SaveGame.save({
+		"stage": stage,
+		"pos": [player.global_position.x, player.global_position.y, player.global_position.z],
+		"yaw": player.yaw,
+		"pitch": player.pitch,
+		"has_flashlight": player.has_flashlight,
+		"flashlight_on": player.flashlight_on(),
+		"shown": story.shown_keys() if story else [],
+	})
+
+func _restore(data: Dictionary) -> void:
+	if data.is_empty():
+		checkpoint(STAGE_START)
+		return
+	stage = int(data.get("stage", STAGE_START))
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player and data.has("pos"):
+		var p: Array = data["pos"]
+		player.global_position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+		player.restore_look(float(data.get("yaw", 0.0)), float(data.get("pitch", 0.0)))
+		player.restore_flashlight(bool(data.get("has_flashlight", false)), bool(data.get("flashlight_on", false)))
+	var story := get_node_or_null("Story") as Story
+	if story:
+		story.restore_shown(data.get("shown", []))
+	if stage >= STAGE_POWER_OFF:
+		_apply_power_instant(false)
+		var blackout := get_node_or_null("BlackoutTrigger")
+		if blackout and blackout.has_method("mark_triggered"):
+			blackout.mark_triggered()
+		var father := get_node_or_null("Father")
+		if father:
+			father.queue_free()
+	if stage >= STAGE_POWER_ON:
+		_apply_power_instant(true)
+		var lever := get_node_or_null("Environment/Lever") as Node3D
+		if lever:
+			lever.rotation_degrees = Vector3(-25, 0, 0)
+
+# ---------------------------------------------------------------- ending
 
 func show_ending() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var player := get_tree().get_first_node_in_group("player")
+	if ending_active:
+		return
+	ending_active = true
+	SaveGame.clear()
+	var player := get_tree().get_first_node_in_group("player") as Player
 	if player:
 		player.set_physics_process(false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_run_ending()
+
+func _run_ending() -> void:
+	# dial tone, then the father's phone rings and nobody answers
+	var tone := AudioStreamPlayer.new()
+	tone.stream = load("res://assets/audio/dial_tone.wav")
+	add_child(tone)
+	tone.play()
+	await get_tree().create_timer(2.8).timeout
+	tone.queue_free()
+
 	if ring_path:
 		var ring := get_node(ring_path) as AudioStreamPlayer3D
 		ring.stream = load("res://assets/audio/phone_ring.wav")
+		ring.finished.connect(func() -> void: ring.play())
 		ring.play()
-		ring.finished.connect(func(): ring.play(), CONNECT_ONE_SHOT)
+
 	var layer := CanvasLayer.new()
 	layer.name = "Ending"
+	layer.layer = 20
 	add_child(layer)
 	var panel := ColorRect.new()
-	panel.color = Color(0.0, 0.0, 0.0, 0.85)
+	panel.color = Color(0.0, 0.0, 0.0, 0.0)
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(panel)
+	var fade := create_tween()
+	fade.tween_property(panel, "color", Color(0.0, 0.0, 0.0, 0.92), 2.5)
+
 	var label := Label.new()
-	label.text = "صدای زنگ موبایل ادامه دارد.\n\nپدر پاسخ نمی‌دهد.\n\nاتاق مدیر"
+	label.text = ""
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.set_anchors_preset(Control.PRESET_CENTER)
+	label.offset_left = -400
+	label.offset_right = 400
+	label.offset_top = -160
+	label.offset_bottom = 160
+	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", Color(0.92, 0.9, 0.82))
 	panel.add_child(label)
 
-const TEX_DIR := "res://assets/textures"
+	await get_tree().create_timer(3.0).timeout
+	label.text = "صدای زنگ موبایل ادامه دارد."
+	await get_tree().create_timer(4.0).timeout
+	label.text += "\n\nپدر پاسخ نمی‌دهد."
+	await get_tree().create_timer(4.0).timeout
+	label.text += "\n\nاتاق مدیر"
+	await get_tree().create_timer(3.0).timeout
+
+	var back := Button.new()
+	back.text = "بازگشت به منوی اصلی"
+	back.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	back.offset_left = -170
+	back.offset_right = 170
+	back.offset_top = -120
+	back.offset_bottom = -70
+	back.pressed.connect(_to_menu)
+	panel.add_child(back)
+
+func _to_menu() -> void:
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+# ---------------------------------------------------------------- materials
 
 func _material(tex: String, tint: Color = Color.WHITE, rough := 0.85, uv_scale := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -189,24 +304,24 @@ func _assign(node: Node, mats: Dictionary) -> void:
 	var geom := node as GeometryInstance3D
 	if geom:
 		var key := ""
-		var name := node.name.to_lower()
-		if name.begins_with("floor"):
+		var node_name := node.name.to_lower()
+		if node_name.begins_with("floor"):
 			key = "floor"
-		elif name.begins_with("storeroom"):
+		elif node_name.begins_with("storeroom"):
 			key = "concrete"
-		elif name.begins_with("wall") or name.begins_with("officewall") or name.begins_with("ceiling"):
+		elif node_name.begins_with("wall") or node_name.begins_with("officewall") or node_name.begins_with("ceiling"):
 			key = "wall"
-		elif name.begins_with("shelf") or name.begins_with("counter") or name.begins_with("cooler"):
+		elif node_name.begins_with("shelf") or node_name.begins_with("counter") or node_name.begins_with("cooler"):
 			key = "laminate"
-		elif name.begins_with("desk") or name.begins_with("chair"):
+		elif node_name.begins_with("desk") or node_name.begins_with("chair"):
 			key = "wood"
-		elif name.begins_with("blind") or name.begins_with("windowframe"):
+		elif node_name.begins_with("blind") or node_name.begins_with("windowframe"):
 			key = "plastic"
-		elif name.begins_with("leaf") or name.begins_with("door"):
+		elif node_name.begins_with("leaf") or node_name.begins_with("door"):
 			key = "wood"
-		elif name.begins_with("breaker") or name.begins_with("lever"):
+		elif node_name.begins_with("breaker") or node_name.begins_with("lever"):
 			key = "metal"
-		elif name.begins_with("phone") or name.begins_with("flashlight"):
+		elif node_name.begins_with("phone") or node_name.begins_with("flashlight"):
 			key = "plastic"
 		if key != "" and mats.has(key):
 			geom.material_override = mats[key]

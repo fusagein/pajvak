@@ -13,18 +13,31 @@ var _pending_line := ""
 var _pending_at := 0.0
 
 var _label: Label
-var _world: Node3D
+var _world: World
 
 func _ready() -> void:
 	_label = get_node_or_null(label_path) as Label
-	if world_path:
-		_world = get_node_or_null(world_path) as Node3D
+	_world = get_node_or_null(world_path) as World
+	Settings.changed.connect(_apply_subtitles)
+	_apply_subtitles()
+
+func _apply_subtitles() -> void:
+	if _label:
+		_label.visible = Settings.subtitles
 
 func caption(text: String, duration := 6.0) -> void:
 	_line = text
 	_timer = duration
 	if _label:
 		_label.text = text
+
+## Marker keys shown so far (saved in autosave).
+func shown_keys() -> Array:
+	return _shown.keys()
+
+func restore_shown(keys: Array) -> void:
+	for key in keys:
+		_shown[str(key)] = true
 
 func _process(delta: float) -> void:
 	if _pending_line != "" and Time.get_ticks_msec() >= _pending_at:
@@ -36,17 +49,18 @@ func _process(delta: float) -> void:
 			_line = ""
 			if _label:
 				_label.text = ""
+	var player := get_node_or_null(player_path) as Node3D
+	if not player:
+		return
 	for path in markers:
+		var key := str(path)
 		var marker := get_node_or_null(path) as StoryMarker
-		if not marker or _shown.has(path):
+		if not marker or _shown.has(key):
 			continue
 		if marker.requires_power and (_world == null or not _world.is_on):
 			continue
-		var player := get_node_or_null(player_path) as Node3D
-		if not player:
-			continue
 		if (marker.global_position - player.global_position).length() < 1.8:
-			_shown[path] = true
+			_shown[key] = true
 			_line = marker.line
 			_timer = 8.0
 			_pending_line = marker.line2

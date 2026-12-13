@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/story.gd" id="10_story"]
 [ext_resource type="Script" path="res://scripts/father.gd" id="12_father"]
 [ext_resource type="Script" path="res://scripts/marker.gd" id="11_marker"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="13_pause"]
 [ext_resource type="AudioStream" path="res://assets/audio/hum.wav" id="8_ambient"]
 [ext_resource type="AudioStream" path="res://assets/audio/hum.wav" id="9_emergency"]
 
@@ -482,7 +483,7 @@ volume_db = -14.0
 script = ExtResource("10_story")
 player_path = NodePath("../Player")
 label_path = NodePath("../UI/Dialogue")
-world_path = NodePath("../Main")
+world_path = NodePath("..")
 markers = [NodePath("../StartMarker"), NodePath("../CheckoutMarker"), NodePath("../OfficeMarker"), NodePath("../ExitMarker1"), NodePath("../CorridorMarker")]
 
 [node name="StartMarker" type="Node3D" parent="."]
@@ -533,3 +534,6 @@ offset_bottom = 120.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 24
 text = ""
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("13_pause")
