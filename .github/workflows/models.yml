@@ -1,0 +1,62 @@
+name: build-models
+
+# Generates 3D props with headless Blender on the Sengi runner and commits the
+# .glb outputs back to master. Run manually: Actions → build-models → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-models
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: "4.2.4"
+  BLENDER_SERIES: "4.2"
+
+jobs:
+  models:
+    name: Generate Blender assets
+    runs-on: sengi-basic-4-ubuntu-2404
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Blender
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/blender-${{ env.BLENDER_VERSION }}
+          key: blender-${{ env.BLENDER_VERSION }}-linux-x64
+
+      - name: Install Blender
+        run: |
+          set -euo pipefail
+          DIR="$HOME/.cache/blender-${BLENDER_VERSION}"
+          if [ ! -x "$DIR/blender" ]; then
+            mkdir -p "$DIR"
+            curl -fL --retry 3 -o /tmp/blender.tar.xz \
+              "https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+            tar -xJf /tmp/blender.tar.xz -C "$DIR" --strip-components=1
+          fi
+          echo "$DIR" >> "$GITHUB_PATH"
+
+      - name: Generate props
+        run: blender -b --factory-startup -P tools/blender/build_assets.py
+
+      - name: Commit generated models
+        run: |
+          set -euo pipefail
+          git config user.name "pajvak-bot"
+          git config user.email "pajvak-bot@users.noreply.github.com"
+          git add assets/models
+          if git diff --cached --quiet; then
+            echo "No model changes."
+          else
+            git commit -m "Generate Blender props [skip ci]"
+            git push origin HEAD:master
+          fi
