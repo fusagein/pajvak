@@ -1,0 +1,23 @@
+# Godot local state
+.godot/
+*.import
+*.godot
+*.tmp
+
+# Build output
+build/
+export/
+dist/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+*.log.*
+
+
+# Godot script UIDs
+*.gd.uid
