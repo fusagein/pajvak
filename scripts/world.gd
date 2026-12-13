@@ -297,6 +297,33 @@ func _swap_props() -> void:
 	_replace_with_model("Environment/ShelfB", "shelf_refah.glb")
 	_replace_with_model("Environment/ShelfC", "shelf_refah.glb")
 	_replace_with_model("Environment/Counter", "counter_refah.glb")
+	_replace_with_model("Environment/PhoneVisual", "phone_refah.glb")
+	_replace_with_model("Environment/PhoneHandset", "phone_refah.glb")
+	_replace_with_model("Environment/FlashlightMesh", "flashlight_refah.glb")
+	_replace_father()
+	_spawn_cashier()
+
+## The father is a CSG figure; swap the whole figure for the textured model.
+func _replace_father() -> void:
+	var father := get_node_or_null("Father") as Node3D
+	var scene := load("%s/father_refah.glb" % MODEL_DIR) as PackedScene
+	if father == null or scene == null:
+		return
+	for child in father.get_children():
+		if child is CSGBox3D:
+			child.visible = false
+	father.add_child(scene.instantiate())
+
+## Cashier stands behind the checkout counter (counter sits at z=2.3, so the till is at z=1.6).
+func _spawn_cashier() -> void:
+	var scene := load("%s/cashier_refah.glb" % MODEL_DIR) as PackedScene
+	if scene == null:
+		return
+	var cashier := scene.instantiate() as Node3D
+	cashier.name = "Cashier"
+	add_child(cashier)
+	cashier.position = Vector3(-1.5, 0.0, 1.6)
+	# glTF export turns Blender -Y (human front) into Godot +Z, which faces the counter
 
 func _replace_with_model(path: String, file: String) -> void:
 	var node := get_node_or_null(path) as CSGBox3D
