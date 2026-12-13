@@ -81,26 +81,27 @@ def export(filename: str, objects) -> None:
 
 
 def build_shelf() -> None:
-    """Gondola shelf: 1.8 m tall, 1.0 m wide, 0.45 m deep. Metal frame, wood shelves."""
+    """Gondola shelf matching scenes ShelfA/B/C: depth 0.3 (X), width 1.6 (Y), height 1.8 (Z).
+    Blender Y becomes Godot -Z on export, so the shelf keeps its scene orientation."""
     metal = pbr("metal", 1.0)
     wood = pbr("wood_planks", 1.0)
     parts = []
-    w, d, h = 1.0, 0.45, 1.8
-    for x in (-w / 2 + 0.02, w / 2 - 0.02):
-        parts.append(box("upright", (0.04, 0.04, h), (x, 0.0, h / 2), metal))
-    parts.append(box("back", (w, 0.01, h), (0.0, -d / 2 + 0.01, h / 2), metal))
+    depth, width, h = 0.3, 1.6, 1.8
+    for y in (-width / 2 + 0.02, width / 2 - 0.02):
+        parts.append(box("upright", (0.03, 0.03, h), (depth / 2 - 0.03, y, h / 2), metal))
+    parts.append(box("back", (0.01, width, h), (-depth / 2 + 0.01, 0.0, h / 2), metal))
     for level in (0.02, 0.45, 0.9, 1.35, 1.78):
-        parts.append(box("shelf", (w, d, 0.025), (0.0, 0.0, level), wood))
+        parts.append(box("shelf", (depth, width, 0.025), (0.0, 0.0, level), wood))
     export("shelf_refah.glb", parts)
 
 
 def build_counter() -> None:
-    """Checkout counter: 1.0 m tall body, laminate-look top."""
+    """Checkout counter matching scene Counter: 3.0 (X) x 1.2 (Y) x 1.3 (Z)."""
     wood = pbr("wood_planks", 1.0)
     plastic = pbr("plastic", 1.0)
     parts = [
-        box("body", (2.2, 1.0, 0.9), (0.0, 0.0, 0.45), wood),
-        box("top", (2.3, 1.05, 0.04), (0.0, 0.0, 0.92), plastic),
+        box("body", (3.0, 1.2, 1.26), (0.0, 0.0, 0.63), wood),
+        box("top", (3.06, 1.26, 0.04), (0.0, 0.0, 1.28), plastic),
     ]
     export("counter_refah.glb", parts)
 
@@ -108,12 +109,40 @@ def build_counter() -> None:
 def build_ceiling_fixture() -> None:
     """Flat ceiling lamp housing; emission is switched on in Godot."""
     metal = pbr("metal", 1.0)
-    parts = [box("housing", (1.0, 0.06, 0.26), (0.0, 0.0, 0.0), metal)]
+    parts = [box("housing", (1.0, 0.26, 0.04), (0.0, 0.0, 0.0), metal)]
     export("ceiling_fixture.glb", parts)
 
 
+def build_door() -> None:
+    """Interior door leaf 0.9 x 2.1 m, hinge at the origin-left edge (for Hinge animation)."""
+    wood = pbr("wood_planks", 1.0)
+    parts = [box("leaf", (0.04, 0.9, 2.1), (0.0, 0.45, 1.05), wood)]
+    export("door_refah.glb", parts)
+
+
+def build_phone() -> None:
+    """Desk phone: base and handset, plastic PBR."""
+    plastic = pbr("plastic", 1.0)
+    parts = [
+        box("base", (0.22, 0.2, 0.06), (0.0, 0.0, 0.03), plastic),
+        box("handset", (0.05, 0.2, 0.04), (0.0, 0.0, 0.1), plastic),
+    ]
+    export("phone_refah.glb", parts)
+
+
+def build_flashlight() -> None:
+    """Torch: metal body, plastic head, 0.16 m long along X."""
+    metal = pbr("metal", 1.0)
+    plastic = pbr("plastic", 1.0)
+    parts = [
+        box("body", (0.16, 0.035, 0.035), (0.0, 0.0, 0.0), metal),
+        box("head", (0.03, 0.045, 0.045), (0.095, 0.0, 0.0), plastic),
+    ]
+    export("flashlight_refah.glb", parts)
+
+
 def main() -> None:
-    for build in (build_shelf, build_counter, build_ceiling_fixture):
+    for build in (build_shelf, build_counter, build_ceiling_fixture, build_door, build_phone, build_flashlight):
         reset_scene()
         _materials.clear()
         build()
