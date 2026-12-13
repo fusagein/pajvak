@@ -13,6 +13,7 @@ uniform float aberration = 0.0016;
 uniform float scan = 0.10;
 uniform float vignette_amt = 0.55;
 uniform float flash = 0.0;
+uniform float band_pos = 0.0;
 
 float rnd(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -33,6 +34,11 @@ void fragment() {
 	// vignette
 	vec2 q = SCREEN_UV - 0.5;
 	col *= 1.0 - dot(q, q) * vignette_amt * strength * 2.0;
+	// rolling tracking band and bottom noise strip
+	float band = smoothstep(0.035, 0.0, abs(SCREEN_UV.y - band_pos)) * strength;
+	col += band * (rnd(vec2(SCREEN_UV.x * 300.0, TIME * 40.0)) * 0.5 + 0.15);
+	float strip = step(0.955, SCREEN_UV.y) * step(0.5, rnd(vec2(floor(TIME * 24.0), 3.0))) * strength;
+	col = mix(col, vec3(rnd(SCREEN_UV * 500.0 + TIME)), strip * 0.6);
 	// power-cut flash
 	col = mix(col, vec3(1.0), flash);
 	COLOR = vec4(col, 1.0);
@@ -55,6 +61,9 @@ var _flicker_in := 6.0
 var _flicker_end := 0.0
 var _flash := 0.0
 var _time := 0.0
+var play_seconds := 0.0
+var _clock_label: Label
+var _date_label: Label
 
 func setup(world: World) -> void:
 	_world = world
@@ -63,6 +72,7 @@ func setup(world: World) -> void:
 	_build_fixtures(world)
 	_build_stock(world)
 	_build_overlay()
+	_build_osd()
 	Settings.changed.connect(_apply_vhs_setting)
 	_apply_vhs_setting()
 	set_power(world.is_on)
@@ -159,6 +169,68 @@ func _build_overlay() -> void:
 	_overlay.material = _vhs_mat
 	layer.add_child(_overlay)
 
+func _osd_text(text: String, pos: Vector2, align_right := false) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 30)
+	label.add_theme_color_override("font_color", Color(0.94, 0.94, 0.92, 0.92))
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("shadow_offset_x", 2)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.position = pos
+	if align_right:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		label.offset_left = -360
+		label.offset_right = -56
+		label.offset_top = 40
+	return label
+
+func _build_osd() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "CamcorderOSD"
+	layer.layer = 101
+	_world.add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	# PLAY triangle + label (top-left)
+	var tri := Polygon2D.new()
+	tri.polygon = PackedVector2Array([Vector2(0, 0), Vector2(0, 26), Vector2(22, 13)])
+	tri.color = Color(0.94, 0.94, 0.92, 0.92)
+	tri.position = Vector2(56, 46)
+	root.add_child(tri)
+	root.add_child(_osd_text("PLAY", Vector2(92, 36)))
+	# timecode and date (top-right)
+	_clock_label = _osd_text("", Vector2.ZERO, true)
+	root.add_child(_clock_label)
+	_date_label = _osd_text("", Vector2.ZERO, true)
+	_date_label.offset_top = 84
+	_date_label.offset_bottom = 124
+	root.add_child(_date_label)
+	# tape speed (bottom-left)
+	var sp := _osd_text("SP", Vector2(56, 0))
+	sp.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	sp.offset_top = -70
+	sp.offset_bottom = -30
+	root.add_child(sp)
+	_update_clock()
+
+func _update_clock() -> void:
+	var total := 22 * 3600 + 28 * 60 + 2 + int(play_seconds)
+	var h := (total / 3600) % 24
+	var m := (total / 60) % 60
+	var sec := total % 60
+	var ampm := "PM" if h >= 12 else "AM"
+	var h12 := h % 12
+	if h12 == 0:
+		h12 = 12
+	if _clock_label:
+		_clock_label.text = "%s %02d:%02d:%02d" % [ampm, h12, m, sec]
+	if _date_label:
+		_date_label.text = "DEC 13 2026"
+
 func _apply_vhs_setting() -> void:
 	if _overlay:
 		_overlay.visible = Settings.vhs
@@ -178,6 +250,11 @@ func _process(delta: float) -> void:
 		_vhs_mat.set_shader_parameter("flash", _flash)
 		_vhs_mat.set_shader_parameter("strength", 1.0 if _world == null or _world.is_on else 1.6)
 	_update_flicker(delta)
+	if _world and _world.is_on:
+		play_seconds += delta
+	_update_clock()
+	if _vhs_mat:
+		_vhs_mat.set_shader_parameter("band_pos", fposmod(_time * 0.09, 1.0))
 
 func _update_flicker(delta: float) -> void:
 	if _world == null or not _world.is_on or _world._busy or _lamps.is_empty():

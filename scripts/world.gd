@@ -174,6 +174,7 @@ func checkpoint(new_stage: int) -> void:
 		"has_flashlight": player.has_flashlight,
 		"flashlight_on": player.flashlight_on(),
 		"shown": story.shown_keys() if story else [],
+		"clock": _atmosphere.play_seconds if _atmosphere else 0.0,
 	})
 
 func _restore(data: Dictionary) -> void:
@@ -181,6 +182,8 @@ func _restore(data: Dictionary) -> void:
 		checkpoint(STAGE_START)
 		return
 	stage = int(data.get("stage", STAGE_START))
+	if _atmosphere:
+		_atmosphere.play_seconds = float(data.get("clock", 0.0))
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player and data.has("pos"):
 		var p: Array = data["pos"]
