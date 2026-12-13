@@ -67,9 +67,9 @@ func _build_environment() -> void:
 	_env = Environment.new()
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 0.96
+	_env.adjustment_brightness = 1.02
 	_env.adjustment_contrast = 1.15
-	_env.adjustment_saturation = 1.04
+	_env.adjustment_saturation = 0.92
 	_env.ambient_light_energy = _ambient
 	_env.ambient_light_color = Color(0.86, 0.89, 0.95)
 	we.environment = _env

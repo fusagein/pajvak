@@ -93,7 +93,13 @@ func _apply_fog(world: World) -> void:
 	env.fog_density = 0.012
 	env.fog_light_color = Color(0.10, 0.14, 0.13)
 	env.fog_aerial_perspective = 0.0
-	env.glow_enabled = false
+	env.glow_enabled = true
+	env.glow_intensity = 0.6
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.9
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.4
 	env.tonemap_exposure = 0.86
 	env.adjustment_contrast = 1.22
 	env.adjustment_saturation = 0.88
