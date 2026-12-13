@@ -19,6 +19,10 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 
+[rendering]
+
+scaling_3d/scale=0.6
+
 [gui]
 
 theme/custom_font="res://assets/fonts/Vazirmatn-Regular.ttf"

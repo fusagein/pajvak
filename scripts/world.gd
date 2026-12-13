@@ -36,6 +36,7 @@ func _ready() -> void:
 			node.add_to_group("power")
 	_build_environment()
 	_apply_materials()
+	_swap_props()
 	_hint = _make_hint()
 	add_child(_hint)
 	_atmosphere = Atmosphere.new()
@@ -287,6 +288,30 @@ func _to_menu() -> void:
 # ---------------------------------------------------------------- materials
 
 const PBR_DIR := "res://assets/textures/pbr"
+const MODEL_DIR := "res://assets/models"
+
+## Replaces placeholder CSG blocks with the Blender-built models (same footprint).
+## The CSG node is hidden, not deleted, so its collider and name stay valid.
+func _swap_props() -> void:
+	_replace_with_model("Environment/ShelfA", "shelf_refah.glb")
+	_replace_with_model("Environment/ShelfB", "shelf_refah.glb")
+	_replace_with_model("Environment/ShelfC", "shelf_refah.glb")
+	_replace_with_model("Environment/Counter", "counter_refah.glb")
+
+func _replace_with_model(path: String, file: String) -> void:
+	var node := get_node_or_null(path) as CSGBox3D
+	if node == null:
+		return
+	var scene := load("%s/%s" % [MODEL_DIR, file]) as PackedScene
+	if scene == null:
+		push_warning("missing model %s" % file)
+		return
+	var inst := scene.instantiate() as Node3D
+	inst.name = node.name + "_model"
+	node.get_parent().add_child(inst)
+	# model origin is at the bottom centre; CSG origin is at the box centre
+	inst.transform = node.transform * Transform3D(Basis(), Vector3(0.0, -node.size.y * 0.5, 0.0))
+	node.visible = false
 
 ## Full PBR set (colour + OpenGL normal + roughness), CC0 from ambientCG.
 func _material(set_name: String, tint: Color = Color.WHITE, uv_scale := 1.0) -> StandardMaterial3D:
@@ -306,7 +331,7 @@ func _material(set_name: String, tint: Color = Color.WHITE, uv_scale := 1.0) -> 
 	m.roughness = 1.0
 	m.albedo_color = tint
 	m.uv1_scale = Vector3(uv_scale, uv_scale, 1.0)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	return m
 
 func _apply_materials() -> void:

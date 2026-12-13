@@ -67,6 +67,9 @@ jobs:
       - name: Runtime smoke test
         run: godot --headless --path . --quit-after 300
 
+      - name: Flow test (save, reload, power, ending)
+        run: godot --headless --path . --scene res://tests/flow_test.tscn
+
   build:
     name: Build ${{ matrix.platform }}
     needs: validate

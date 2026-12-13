@@ -99,7 +99,8 @@ func _apply_fog(world: World) -> void:
 	env.adjustment_saturation = 0.88
 
 func _build_fixtures(world: World) -> void:
-	# lamp housings so the light has a visible source on the ceiling
+	# ceiling housings from the Blender model; emission is toggled per power state
+	var scene := load("res://assets/models/ceiling_fixture.glb") as PackedScene
 	for path in ["Lights/Lamp1", "Lights/Lamp2"]:
 		var lamp := world.get_node_or_null(path) as OmniLight3D
 		if lamp == null:
@@ -108,20 +109,21 @@ func _build_fixtures(world: World) -> void:
 		lamp.shadow_enabled = true
 		_lamps.append(lamp)
 		_lamp_base[lamp] = lamp.light_energy
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.9, 0.92, 0.88)
-		mat.emission_enabled = true
-		mat.emission = Color(0.92, 0.98, 0.9)
-		mat.emission_energy_multiplier = 2.2
-		_fixture_mats.append(mat)
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.0, 0.04, 0.24)
-		mesh.mesh = box
-		mesh.material_override = mat
-		mesh.position = Vector3(lamp.position.x, 2.97, lamp.position.z)
-		mesh.name = "Fixture_" + lamp.name
-		world.add_child(mesh)
+		if scene == null:
+			continue
+		var inst := scene.instantiate() as Node3D
+		inst.name = "Fixture_" + lamp.name
+		world.add_child(inst)
+		inst.position = Vector3(lamp.position.x, 2.97, lamp.position.z)
+		for child in inst.find_children("*", "MeshInstance3D", true, false):
+			var mesh := child as MeshInstance3D
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color(0.9, 0.92, 0.88)
+			mat.emission_enabled = true
+			mat.emission = Color(0.92, 0.98, 0.9)
+			mat.emission_energy_multiplier = 2.2
+			mesh.material_override = mat
+			_fixture_mats.append(mat)
 
 func _build_stock(world: World) -> void:
 	# retail goods on the aisle-facing side of each shelf, deterministic layout
