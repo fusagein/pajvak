@@ -43,8 +43,15 @@ def pbr(set_name: str, uv_scale: float = 1.0, tint=(1.0, 1.0, 1.0, 1.0)):
         return node
 
     color = image("color", "sRGB")
-    color.outputs["Color"].default_value = tint  # unused for images; kept for readability
-    nt.links.new(color.outputs["Color"], bsdf.inputs["Base Color"])
+    if tuple(tint) != (1.0, 1.0, 1.0, 1.0):
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Fac"].default_value = 1.0
+        mix.inputs["Color2"].default_value = tint
+        nt.links.new(color.outputs["Color"], mix.inputs["Color1"])
+        nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        nt.links.new(color.outputs["Color"], bsdf.inputs["Base Color"])
     rough = image("roughness", "Non-Color")
     nt.links.new(rough.outputs["Color"], bsdf.inputs["Roughness"])
     normal_tex = image("normalgl", "Non-Color")
@@ -141,8 +148,70 @@ def build_flashlight() -> None:
     export("flashlight_refah.glb", parts)
 
 
+def sphere(name: str, radius: float, location, material) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=location, segments=24, ring_count=12)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.materials.append(material)
+    return obj
+
+
+def cylinder(name: str, radius: float, depth: float, location, material) -> bpy.types.Object:
+    bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, location=location, vertices=16)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.materials.append(material)
+    return obj
+
+
+def build_human(name: str, shirt, trousers, skin_tint, hair_tint) -> list:
+    """Standing adult, 1.75 m, feet at z=0, facing -Y. Clothes use CC0 fabric textures."""
+    fabric_shirt = pbr("fabric058", 2.0, shirt)
+    fabric_trousers = pbr("fabric058", 2.0, trousers)
+    skin = pbr("plastic", 1.0, skin_tint)
+    hair = pbr("plastic", 1.0, hair_tint)
+    parts = [
+        sphere("head", 0.11, (0.0, 0.0, 1.62), skin),
+        cylinder("neck", 0.05, 0.1, (0.0, 0.0, 1.5), skin),
+        box("hair", (0.23, 0.24, 0.08), (0.0, 0.0, 1.73), hair),
+        box("torso", (0.40, 0.22, 0.56), (0.0, 0.0, 1.18), fabric_shirt),
+        box("hips", (0.36, 0.2, 0.16), (0.0, 0.0, 0.84), fabric_trousers),
+        box("arm_l", (0.09, 0.09, 0.62), (-0.27, 0.0, 1.16), fabric_shirt),
+        box("arm_r", (0.09, 0.09, 0.62), (0.27, 0.0, 1.16), fabric_shirt),
+        box("hand_l", (0.08, 0.08, 0.1), (-0.27, 0.0, 0.79), skin),
+        box("hand_r", (0.08, 0.08, 0.1), (0.27, 0.0, 0.79), skin),
+        box("leg_l", (0.14, 0.14, 0.78), (-0.1, 0.0, 0.42), fabric_trousers),
+        box("leg_r", (0.14, 0.14, 0.78), (0.1, 0.0, 0.42), fabric_trousers),
+        box("shoe_l", (0.15, 0.26, 0.09), (-0.1, -0.05, 0.045), pbr("plastic", 1.0, (0.12, 0.10, 0.09, 1.0))),
+        box("shoe_r", (0.15, 0.26, 0.09), (0.1, -0.05, 0.045), pbr("plastic", 1.0, (0.12, 0.10, 0.09, 1.0))),
+    ]
+    return parts
+
+
+def build_father() -> None:
+    export("father_refah.glb", build_human("father", (0.42, 0.36, 0.30, 1.0), (0.22, 0.20, 0.18, 1.0), (0.85, 0.66, 0.52, 1.0), (0.12, 0.10, 0.09, 1.0)))
+
+
+def build_cashier() -> None:
+    export("cashier_refah.glb", build_human("cashier", (0.55, 0.12, 0.12, 1.0), (0.18, 0.18, 0.22, 1.0), (0.88, 0.70, 0.58, 1.0), (0.20, 0.14, 0.10, 1.0)))
+
+
+def build_storefront() -> None:
+    """Exterior facade: plaster wall, red sign band, dark glass with a door."""
+    wall = pbr("wall_plaster", 2.0, (0.85, 0.84, 0.80, 1.0))
+    red = pbr("wall_plaster", 2.0, (0.62, 0.08, 0.08, 1.0))
+    glass = pbr("plastic", 1.0, (0.10, 0.14, 0.15, 1.0))
+    parts = [
+        box("facade", (12.0, 0.3, 4.0), (0.0, 0.0, 2.0), wall),
+        box("sign_band", (12.2, 0.34, 1.0), (0.0, 0.0, 3.6), red),
+        box("glass", (8.0, 0.04, 2.4), (-1.5, -0.16, 1.4), glass),
+        box("door_glass", (1.4, 0.04, 2.2), (3.6, -0.16, 1.2), glass),
+    ]
+    export("storefront_refah.glb", parts)
+
+
 def main() -> None:
-    for build in (build_shelf, build_counter, build_ceiling_fixture, build_door, build_phone, build_flashlight):
+    for build in (build_shelf, build_counter, build_ceiling_fixture, build_door, build_phone, build_flashlight, build_father, build_cashier, build_storefront):
         reset_scene()
         _materials.clear()
         build()
