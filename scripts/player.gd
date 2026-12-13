@@ -9,7 +9,7 @@ class_name Player
 const FLASH_ENERGY := 2.5
 const PITCH_LIMIT := 1.35
 
-var yaw := 0.0
+var yaw := PI * 0.5  # start facing into the shop, not the office wall
 var pitch := 0.0
 var captured := true
 var has_flashlight := false
@@ -19,6 +19,7 @@ var _locking := true
 
 func _ready() -> void:
 	add_to_group("player")
+	rotation.y = yaw
 	if flashlight == null:
 		flashlight = get_node_or_null("Camera3D/Flashlight") as SpotLight3D
 	if beam == null:

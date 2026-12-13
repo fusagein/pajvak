@@ -35,7 +35,7 @@ void fragment() {
 	vec2 q = SCREEN_UV - 0.5;
 	col *= 1.0 - dot(q, q) * vignette_amt * strength * 2.0;
 	// rolling tracking band and bottom noise strip
-	float band = smoothstep(0.035, 0.0, abs(SCREEN_UV.y - band_pos)) * strength;
+	float band = smoothstep(0.02, 0.0, abs(SCREEN_UV.y - band_pos)) * strength * 0.4;
 	col += band * (rnd(vec2(SCREEN_UV.x * 300.0, TIME * 40.0)) * 0.5 + 0.15);
 	float strip = step(0.955, SCREEN_UV.y) * step(0.5, rnd(vec2(floor(TIME * 24.0), 3.0))) * strength;
 	col = mix(col, vec3(rnd(SCREEN_UV * 500.0 + TIME)), strip * 0.6);
