@@ -2,6 +2,7 @@ extends Control
 ## Main menu: continue / new game / settings / quit.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
+const INTRO_SCENE := "res://scenes/intro.tscn"
 
 var _menu_box: VBoxContainer
 var _settings: SettingsPanel
@@ -53,7 +54,7 @@ func _continue() -> void:
 func _new_game() -> void:
 	SaveGame.clear()
 	SaveGame.pending_load = false
-	get_tree().change_scene_to_file(MAIN_SCENE)
+	get_tree().change_scene_to_file(INTRO_SCENE)
 
 func _open_settings() -> void:
 	_menu_box.hide()

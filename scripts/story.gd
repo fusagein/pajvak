@@ -20,6 +20,9 @@ func _ready() -> void:
 	_world = get_node_or_null(world_path) as World
 	Settings.changed.connect(_apply_subtitles)
 	_apply_subtitles()
+	if Intro.play_opening_line:
+		Intro.play_opening_line = false
+		get_tree().create_timer(1.0).timeout.connect(caption.bind("بابا باباااا", 6.0))
 
 func _apply_subtitles() -> void:
 	if _label:
