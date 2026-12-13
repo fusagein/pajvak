@@ -67,6 +67,8 @@ func set_power(value: bool) -> void:
 	for i in range(power_lights.size()):
 		if i > 0:
 			await get_tree().create_timer(0.14).timeout
+			if relay_path:
+				(get_node(relay_path) as AudioStreamPlayer3D).play()
 		var light := power_lights[i]
 		var saved: Dictionary = _energies.get(light, {"energy": light.light_energy, "indirect": light.light_indirect_energy})
 		_energies[light] = saved
