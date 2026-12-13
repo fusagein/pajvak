@@ -121,9 +121,10 @@ def build_ceiling_fixture() -> None:
 
 
 def build_door() -> None:
-    """Interior door leaf 0.9 x 2.1 m, hinge at the origin-left edge (for Hinge animation)."""
+    """Interior door leaf 0.9 x 2.1 m, hinge at the origin-left edge (swings about the vertical axis)."""
     wood = pbr("wood_planks", 1.0)
-    parts = [box("leaf", (0.04, 0.9, 2.1), (0.0, 0.45, 1.05), wood)]
+    # Blender Z is up, so the leaf is 0.9 wide on X, 0.04 thick on Y (Godot Z), 2.1 tall on Z
+    parts = [box("leaf", (0.9, 0.04, 2.1), (0.45, 0.0, 1.05), wood)]
     export("door_refah.glb", parts)
 
 

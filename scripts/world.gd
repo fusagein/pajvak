@@ -302,6 +302,24 @@ func _swap_props() -> void:
 	_replace_with_model("Environment/FlashlightMesh", "flashlight_refah.glb")
 	_replace_father()
 	_spawn_cashier()
+	_install_door()
+
+## The Door node is centred on the doorway; its Hinge sits on the left edge of the 0.9 m leaf
+## and the leaf model stands on the floor (Door origin is 1.3 m up).
+func _install_door() -> void:
+	var door := get_node_or_null("Environment/Door") as Node3D
+	var hinge := get_node_or_null("Environment/Door/Hinge") as Node3D
+	var scene := load("%s/door_refah.glb" % MODEL_DIR) as PackedScene
+	if door == null or hinge == null or scene == null:
+		return
+	var leaf := hinge.get_node_or_null("Leaf") as MeshInstance3D
+	if leaf:
+		leaf.visible = false
+	hinge.position = Vector3(-0.45, 0.0, 0.0)
+	var model := scene.instantiate() as Node3D
+	model.name = "DoorModel"
+	hinge.add_child(model)
+	model.position = Vector3(0.0, -1.3, 0.0)
 
 ## The father is a CSG figure; swap the whole figure for the textured model.
 func _replace_father() -> void:
