@@ -293,9 +293,9 @@ const MODEL_DIR := "res://assets/models"
 ## Replaces placeholder CSG blocks with the Blender-built models (same footprint).
 ## The CSG node is hidden, not deleted, so its collider and name stay valid.
 func _swap_props() -> void:
-	_replace_with_model("Environment/ShelfA", "shelf_refah.glb")
-	_replace_with_model("Environment/ShelfB", "shelf_refah.glb")
-	_replace_with_model("Environment/ShelfC", "shelf_refah.glb")
+	_replace_with_model("Environment/ShelfA", "vuena_sample/Shelving/sk_shelf_wall_120.glb")
+	_replace_with_model("Environment/ShelfB", "vuena_sample/Shelving/sk_shelf_wall_120.glb")
+	_replace_with_model("Environment/ShelfC", "vuena_sample/Shelving/sk_shelf_wall_120.glb")
 	_replace_with_model("Environment/Counter", "counter_refah.glb")
 	_replace_with_model("Environment/PhoneVisual", "phone_refah.glb")
 	_replace_with_model("Environment/PhoneHandset", "phone_refah.glb")
