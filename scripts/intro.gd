@@ -15,6 +15,7 @@ var _camera: Camera3D
 var _car: Node3D
 var _father: Node3D
 var _girl: Node3D
+var _store: Node3D
 var _subtitle: Label
 var _fade: ColorRect
 var _osd_time: Label
@@ -91,6 +92,7 @@ func _build_street() -> void:
 		var store := store_scene.instantiate() as Node3D
 		store.position = Vector3(-6.0, 0.0, 0.0)
 		add_child(store)
+		_store = store
 	var sign := Label3D.new()
 	sign.text = "رفاه"
 	sign.font_size = 180
@@ -110,14 +112,12 @@ func _build_street() -> void:
 	glow.position = Vector3(-6.0, 2.8, 2.0)
 	add_child(glow)
 	# lit glass shows the dim shop interior
-	var inside := _box(Vector3(9.0, 3.0, 0.1), Vector3(-6.0, 1.6, -2.0), Color(0.5, 0.52, 0.45))
 	var inner := OmniLight3D.new()
 	inner.light_color = Color(0.7, 0.85, 0.75)
 	inner.light_energy = 1.2
 	inner.omni_range = 7.0
 	inner.position = Vector3(-6.0, 2.6, -1.0)
 	add_child(inner)
-	add_child(inside)
 
 func _build_car() -> void:
 	_car = Node3D.new()
@@ -287,6 +287,8 @@ func _run_sequence() -> void:
 	t.tween_callback(func() -> void:
 		_father.visible = true
 		_girl.visible = true
+		_father.position = Vector3(-4.0, 0.0, 9.0)
+		_girl.position = Vector3(-4.8, 0.0, 9.4)
 		_camera.global_position = Vector3(-5.0, 1.4, 11.0)
 		_camera.look_at(Vector3(-2.4, 1.2, 1.0), Vector3.UP))
 	t.tween_property(_father, "position", Vector3(-3.0, 0.0, 3.2), 4.0)
@@ -300,10 +302,13 @@ func _run_sequence() -> void:
 		_girl.visible = false)
 	# shot 3: from behind the glass, the girl watches him walk away
 	t.tween_callback(func() -> void:
-		_camera.global_position = Vector3(-2.4, 1.15, -1.6)
+		_camera.global_position = Vector3(-2.4, 1.15, -2.6)
 		_camera.look_at(Vector3(-2.4, 1.0, 6.0), Vector3.UP)
+		# the facade is solid: hide it so the father can walk out in view
+		if _store:
+			_store.visible = false
 		_father.visible = true
-		_father.position = Vector3(-2.4, 0.0, -0.6)
+		_father.position = Vector3(-2.4, 0.0, -0.8)
 		_father.rotation_degrees = Vector3(0, 0, 0))
 	t.tween_property(_father, "position", Vector3(-2.4, 0.0, 4.5), 4.5)
 	t.tween_callback(_caption.bind("بابا…"))
